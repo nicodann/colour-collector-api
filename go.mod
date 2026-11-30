@@ -1,4 +1,4 @@
-module sound-palette-api
+module colour-collector-api
 
 go 1.26.0
 

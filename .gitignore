@@ -3,5 +3,6 @@
 
 #go build ouput
 /sound-palette-api
+/colour-collector-api
 
 .DS_Store

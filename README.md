@@ -1,6 +1,6 @@
-# Sound Palette API
+# Colour Collector API
 
-The Go backend for [Sound Palette](https://github.com/nicodann/sound-palette), a demo app that turns a description of a scene or feeling into five words and five colours. This API generates palettes with Claude, and handles accounts and saved palettes.
+The Go backend for [Colour Collector](https://github.com/nicodann/colour-collector), a demo app that turns a description of a scene or feeling into five words and five colours. This API generates palettes with Claude, and handles accounts and saved palettes.
 
 > **This is a demo.** It's a personal learning project, not a production service. AI generation is rate-limited and capped per day, and the database may be reset at any time.
 
@@ -13,8 +13,8 @@ The Go backend for [Sound Palette](https://github.com/nicodann/sound-palette), a
 ## Running it locally
 
 ```sh
-git clone https://github.com/nicodann/sound-palette-api.git
-cd sound-palette-api
+git clone https://github.com/nicodann/colour-collector-api.git
+cd colour-collector-api
 ```
 
 **1. Create the database and load the schema:**
@@ -46,44 +46,44 @@ go run .
 
 The server listens on <http://localhost:8080>. It exits at startup with a clear message if a required variable is missing.
 
-Then run the [frontend](https://github.com/nicodann/sound-palette) with `VITE_API_URL=http://localhost:8080`.
+Then run the [frontend](https://github.com/nicodann/colour-collector) with `VITE_API_URL=http://localhost:8080`.
 
 ## Environment variables
 
-| Variable | Required | Description |
-|---|---|---|
-| `DATABASE_URL` | yes | Postgres connection string. Locally `...?sslmode=disable`; hosted databases usually need `sslmode=require` |
-| `JWT_SECRET` | yes | Secret for signing login tokens, at least 32 characters. Use a different one in every environment |
-| `ALLOWED_ORIGIN` | yes | The frontend's exact origin, for CORS, e.g. `http://localhost:5173` or `https://yourdomain.com` (no trailing slash) |
-| `ANTHROPIC_API_KEY` | unless `MOCK_AI=true` | Key used to call Claude |
-| `MOCK_AI` | no | `true` returns a fixed palette instead of calling Claude |
-| `COOKIE_SECURE` | no | `true` makes the login cookie HTTPS-only. Set it in production; leave it `false` locally (Safari won't keep `Secure` cookies on `http://localhost`) |
-| `TRUST_PROXY` | no | `true` reads the client IP from `X-Forwarded-For`. See [Rate limiting](#rate-limiting) |
-| `PORT` | no | Port to listen on. Defaults to `8080`; most hosts set it for you |
+| Variable            | Required              | Description                                                                                                                                         |
+| ------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | yes                   | Postgres connection string. Locally `...?sslmode=disable`; hosted databases usually need `sslmode=require`                                          |
+| `JWT_SECRET`        | yes                   | Secret for signing login tokens, at least 32 characters. Use a different one in every environment                                                   |
+| `ALLOWED_ORIGIN`    | yes                   | The frontend's exact origin, for CORS, e.g. `http://localhost:5173` or `https://yourdomain.com` (no trailing slash)                                 |
+| `ANTHROPIC_API_KEY` | unless `MOCK_AI=true` | Key used to call Claude                                                                                                                             |
+| `MOCK_AI`           | no                    | `true` returns a fixed palette instead of calling Claude                                                                                            |
+| `COOKIE_SECURE`     | no                    | `true` makes the login cookie HTTPS-only. Set it in production; leave it `false` locally (Safari won't keep `Secure` cookies on `http://localhost`) |
+| `TRUST_PROXY`       | no                    | `true` reads the client IP from `X-Forwarded-For`. See [Rate limiting](#rate-limiting)                                                              |
+| `PORT`              | no                    | Port to listen on. Defaults to `8080`; most hosts set it for you                                                                                    |
 
 `.env` is git-ignored. In production, set these in your host's dashboard rather than in a file.
 
 ## Endpoints
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| `POST` | `/ai-query` | — | Generate a palette. Body: `{ "input": "..." }` (max 500 characters) |
-| `POST` | `/auth/register` | — | Create an account and log in. Body: `{ "email", "password" }` (password 8+ characters) |
-| `POST` | `/auth/login` | — | Log in. Sets the `token` cookie |
-| `GET` | `/auth/me` | cookie | The logged-in user |
-| `POST` | `/auth/logout` | — | Clears the `token` cookie |
-| `GET` | `/palettes` | cookie | The user's saved palettes, newest first |
-| `POST` | `/palettes` | cookie | Save a palette. Body: `{ "name", "prompt", "palette" }` |
-| `DELETE` | `/palettes/{id}` | cookie | Delete one of the user's palettes |
+| Method   | Path             | Auth   | Description                                                                            |
+| -------- | ---------------- | ------ | -------------------------------------------------------------------------------------- |
+| `POST`   | `/ai-query`      | —      | Generate a palette. Body: `{ "input": "..." }` (max 500 characters)                    |
+| `POST`   | `/auth/register` | —      | Create an account and log in. Body: `{ "email", "password" }` (password 8+ characters) |
+| `POST`   | `/auth/login`    | —      | Log in. Sets the `token` cookie                                                        |
+| `GET`    | `/auth/me`       | cookie | The logged-in user                                                                     |
+| `POST`   | `/auth/logout`   | —      | Clears the `token` cookie                                                              |
+| `GET`    | `/palettes`      | cookie | The user's saved palettes, newest first                                                |
+| `POST`   | `/palettes`      | cookie | Save a palette. Body: `{ "name", "prompt", "palette" }`                                |
+| `DELETE` | `/palettes/{id}` | cookie | Delete one of the user's palettes                                                      |
 
 A palette is an array of five `{ "adjective": "dreamy", "colour": "#A8D8EA" }` objects. Request bodies are limited to 16 KB, and names (50), prompts (500), adjectives (30) and colours (`#RRGGBB`) are validated.
 
 ## Rate limiting
 
-| Routes | Per IP | Total |
-|---|---|---|
-| `/ai-query` | 5 a minute, ~30 a day | ~150 a day |
-| `/auth/login`, `/auth/register` | 10 a minute, ~100 a day | — |
+| Routes                          | Per IP                  | Total      |
+| ------------------------------- | ----------------------- | ---------- |
+| `/ai-query`                     | 5 a minute, ~30 a day   | ~150 a day |
+| `/auth/login`, `/auth/register` | 10 a minute, ~100 a day | —          |
 
 Limits are token buckets held **in memory**: they reset when the server restarts and apply per server instance. Over-limit requests get `429 Too Many Requests`.
 
@@ -105,11 +105,11 @@ Host the frontend and API on the **same site** (e.g. `yourdomain.com` and `api.y
 
 ## Project layout
 
-| File | Contents |
-|---|---|
-| `main.go` | configuration checks, middleware, routes, server setup |
-| `auth.go` | register, login, logout, `/auth/me`, cookie and JWT helpers |
-| `palettes.go` | saving, listing, deleting and validating palettes |
-| `ai.go` | palette generation with Claude |
-| `ratelimit.go` | per-IP and global rate limiting |
-| `schema.sql` | database tables |
+| File           | Contents                                                    |
+| -------------- | ----------------------------------------------------------- |
+| `main.go`      | configuration checks, middleware, routes, server setup      |
+| `auth.go`      | register, login, logout, `/auth/me`, cookie and JWT helpers |
+| `palettes.go`  | saving, listing, deleting and validating palettes           |
+| `ai.go`        | palette generation with Claude                              |
+| `ratelimit.go` | per-IP and global rate limiting                             |
+| `schema.sql`   | database tables                                             |
