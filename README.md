@@ -20,8 +20,8 @@ cd colour-collector-api
 **1. Create the database and load the schema:**
 
 ```sh
-createdb sound_palette
-psql sound_palette -f schema.sql
+createdb colour_collector
+psql colour_collector -f schema.sql
 ```
 
 **2. Configure it:**
