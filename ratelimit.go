@@ -92,7 +92,10 @@ func (limiter *rateLimiter) middleware(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func clientIP(r *http.Request) string {
-	log.Printf("XFF=%q RemoteAddr=%q", r.Header.Get("X-Forwarded-For"), r.RemoteAddr)
+	log.Printf("XFF=%q NF=%q RemoteAddr=%q",
+	r.Header.Get("X-Forwarded-For"),
+	r.Header.Get("X-Nf-Client-Connection-Ip"),
+	r.RemoteAddr)
 	// Only trust this header when you're behind your host's proxy.
 	// Locally, anyone could send a fake one
 	hops, _ := strconv.Atoi(os.Getenv("PROXY_HOPS")) // missing/invalid -> 0
