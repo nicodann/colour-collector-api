@@ -58,7 +58,7 @@ Then run the [frontend](https://github.com/nicodann/colour-collector) with `VITE
 | `ANTHROPIC_API_KEY` | unless `MOCK_AI=true` | Key used to call Claude                                                                                                                                                                             |
 | `MOCK_AI`           | no                    | `true` returns a fixed palette instead of calling Claude                                                                                                                                            |
 | `COOKIE_SECURE`     | no                    | `true` makes the login cookie HTTPS-only. Set it in production; leave it `false` locally (Safari won't keep `Secure` cookies on `http://localhost`)                                                 |
-| `PROXY_HOPS`        | no                    | Number of trusted proxies in front of the app, used to find the client IP in `X-Forwarded-For`. `0` (default) locally; `2` on Railway behind the Netlify proxy. See [Rate limiting](#rate-limiting) |
+| `CLIENT_IP_HEADER`  | no                    | Header, set by a trusted proxy, that holds the visitor's IP for rate limiting. Leave unset locally; `X-Nf-Client-Connection-Ip` on Railway behind the Netlify proxy. See [Rate limiting](#rate-limiting) |
 | `PORT`              | no                    | Port to listen on. Defaults to `8080`; most hosts set it for you                                                                                                                                    |
 
 `.env` is git-ignored. In production, set these in your host's dashboard rather than in a file.
@@ -87,20 +87,22 @@ A palette is an array of five `{ "adjective": "dreamy", "colour": "#A8D8EA" }` o
 
 Limits are token buckets held **in memory**: they reset when the server restarts and apply per server instance. Over-limit requests get `429 Too Many Requests`.
 
-### `PROXY_HOPS`
+### `CLIENT_IP_HEADER`
 
-Behind one or more reverse proxies, every request reaches the server from the last proxy's address, so per-IP limits would treat all visitors as one. Each proxy appends the address it received the request from to `X-Forwarded-For`. With `PROXY_HOPS=n` the client IP is taken from the *n*th entry from the end (clients can only fake entries before it).
+Behind a proxy, every request reaches the server from the proxy's address, so per-IP limits would treat all visitors as one. With `CLIENT_IP_HEADER` set, the client IP is read from that header instead; when it's unset or the header is missing, the connection's address is used.
 
-- **Locally, leave it as `0`.** Without a proxy, clients can send any `X-Forwarded-For` they like and bypass the per-IP limits.
+- **Locally, leave it unset.** Without a proxy, clients can send any header they like and bypass the per-IP limits.
+- **Behind Netlify, `X-Forwarded-For` doesn't help:** it only holds Netlify's own server addresses. Netlify puts the visitor's IP in `X-Nf-Client-Connection-Ip`.
+- **Direct requests can bypass it.** Requests sent straight to the API's URL, skipping Netlify, can set the header to anything. The global daily AI limit doesn't depend on IP, so it still caps spend.
 
 ## Deploying
 
 1. Create a managed Postgres database and run `schema.sql` against it.
 2. Deploy the API to a host that runs Go (most platforms detect it automatically).
-3. Set the environment variables, with production values: `MOCK_AI=false`, `COOKIE_SECURE=true`, `PROXY_HOPS=2`, a new `JWT_SECRET`, and `ALLOWED_ORIGIN` set to the deployed frontend.
+3. Set the environment variables, with production values: `MOCK_AI=false`, `COOKIE_SECURE=true`, `CLIENT_IP_HEADER=X-Nf-Client-Connection-Ip` (when behind Netlify), a new `JWT_SECRET`, and `ALLOWED_ORIGIN` set to the deployed frontend.
 4. Set a monthly spend limit for the API key in the Anthropic Console.
 
-The login cookie uses `SameSite=Lax`, so it isn't sent between different sites. Either host the frontend and API on the **same site** (e.g. `yourdomain.com` and `api.yourdomain.com`), or proxy the API through the frontend's host. This deployment uses a Netlify redirect from `/api/*` to the Railway URL (see the frontend's `netlify.toml`), with `PROXY_HOPS=2`.
+The login cookie uses `SameSite=Lax`, so it isn't sent between different sites. Either host the frontend and API on the **same site** (e.g. `yourdomain.com` and `api.yourdomain.com`), or proxy the API through the frontend's host. This deployment uses a Netlify redirect from `/api/*` to the Railway URL (see the frontend's `netlify.toml`).
 
 ## Project layout
 

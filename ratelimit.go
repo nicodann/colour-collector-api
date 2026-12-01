@@ -1,11 +1,9 @@
 package main
 
 import (
-	"log"
 	"net"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -91,20 +89,14 @@ func (limiter *rateLimiter) middleware(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// clientIP returns the visitor's IP for rate limiting.
+// CLIENT_IP_HEADER names a header set by a trusted proxy that holds the
+// visitor's IP (X-Nf-Client-Connection-Ip behind Netlify). Leave it unset
+// locally: without a proxy, anyone can send any header they like.
 func clientIP(r *http.Request) string {
-	log.Printf("XFF=%q NF=%q RemoteAddr=%q",
-	r.Header.Get("X-Forwarded-For"),
-	r.Header.Get("X-Nf-Client-Connection-Ip"),
-	r.RemoteAddr)
-	// Only trust this header when you're behind your host's proxy.
-	// Locally, anyone could send a fake one
-	hops, _ := strconv.Atoi(os.Getenv("PROXY_HOPS")) // missing/invalid -> 0
-	if hops > 0 {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			parts := strings.Split(xff, ",")
-			if len(parts) >= hops {
-				return strings.TrimSpace(parts[len(parts)-hops])
-			}
+	if h := os.Getenv("CLIENT_IP_HEADER"); h != "" {
+		if ip := strings.TrimSpace(r.Header.Get(h)); ip != "" {
+			return ip
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
