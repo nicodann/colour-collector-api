@@ -50,16 +50,16 @@ Then run the [frontend](https://github.com/nicodann/colour-collector) with `VITE
 
 ## Environment variables
 
-| Variable            | Required              | Description                                                                                                                                         |
-| ------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`      | yes                   | Postgres connection string. Locally `...?sslmode=disable`; hosted databases usually need `sslmode=require`                                          |
-| `JWT_SECRET`        | yes                   | Secret for signing login tokens, at least 32 characters. Use a different one in every environment                                                   |
-| `ALLOWED_ORIGIN`    | yes                   | The frontend's exact origin, for CORS, e.g. `http://localhost:5173` or `https://yourdomain.com` (no trailing slash)                                 |
-| `ANTHROPIC_API_KEY` | unless `MOCK_AI=true` | Key used to call Claude                                                                                                                             |
-| `MOCK_AI`           | no                    | `true` returns a fixed palette instead of calling Claude                                                                                            |
-| `COOKIE_SECURE`     | no                    | `true` makes the login cookie HTTPS-only. Set it in production; leave it `false` locally (Safari won't keep `Secure` cookies on `http://localhost`) |
-| `TRUST_PROXY`       | no                    | `true` reads the client IP from `X-Forwarded-For`. See [Rate limiting](#rate-limiting)                                                              |
-| `PORT`              | no                    | Port to listen on. Defaults to `8080`; most hosts set it for you                                                                                    |
+| Variable            | Required              | Description                                                                                                                                                                                         |
+| ------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | yes                   | Postgres connection string. Locally `...?sslmode=disable`; hosted databases usually need `sslmode=require`                                                                                          |
+| `JWT_SECRET`        | yes                   | Secret for signing login tokens, at least 32 characters. Use a different one in every environment                                                                                                   |
+| `ALLOWED_ORIGIN`    | yes                   | The frontend's exact origin, for CORS, e.g. `http://localhost:5173` or `https://yourdomain.com` (no trailing slash)                                                                                 |
+| `ANTHROPIC_API_KEY` | unless `MOCK_AI=true` | Key used to call Claude                                                                                                                                                                             |
+| `MOCK_AI`           | no                    | `true` returns a fixed palette instead of calling Claude                                                                                                                                            |
+| `COOKIE_SECURE`     | no                    | `true` makes the login cookie HTTPS-only. Set it in production; leave it `false` locally (Safari won't keep `Secure` cookies on `http://localhost`)                                                 |
+| `PROXY_HOPS`        | no                    | Number of trusted proxies in front of the app, used to find the client IP in `X-Forwarded-For`. `0` (default) locally; `2` on Railway behind the Netlify proxy. See [Rate limiting](#rate-limiting) |
+| `PORT`              | no                    | Port to listen on. Defaults to `8080`; most hosts set it for you                                                                                                                                    |
 
 `.env` is git-ignored. In production, set these in your host's dashboard rather than in a file.
 
@@ -87,21 +87,20 @@ A palette is an array of five `{ "adjective": "dreamy", "colour": "#A8D8EA" }` o
 
 Limits are token buckets held **in memory**: they reset when the server restarts and apply per server instance. Over-limit requests get `429 Too Many Requests`.
 
-### `TRUST_PROXY`
+### `PROXY_HOPS`
 
-Behind a hosting provider's reverse proxy, every request reaches the server from the proxy's address, so per-IP limits would treat all visitors as one. With `TRUST_PROXY=true`, the client IP is taken from the **last** `X-Forwarded-For` entry, which is the one added by the proxy (clients can only fake entries before it).
+Behind one or more reverse proxies, every request reaches the server from the last proxy's address, so per-IP limits would treat all visitors as one. Each proxy appends the address it received the request from to `X-Forwarded-For`. With `PROXY_HOPS=n` the client IP is taken from the *n*th entry from the end (clients can only fake entries before it).
 
-- **Locally, leave it unset or `false`.** Without a proxy, clients can send any `X-Forwarded-For` they like and bypass the per-IP limits.
-- **This assumes exactly one proxy.** With another layer in front (such as Cloudflare), the last entry is that layer's address; use its client-IP header instead.
+- **Locally, leave it as `0`.** Without a proxy, clients can send any `X-Forwarded-For` they like and bypass the per-IP limits.
 
 ## Deploying
 
 1. Create a managed Postgres database and run `schema.sql` against it.
 2. Deploy the API to a host that runs Go (most platforms detect it automatically).
-3. Set the environment variables, with production values: `MOCK_AI=false`, `COOKIE_SECURE=true`, `TRUST_PROXY=true`, a new `JWT_SECRET`, and `ALLOWED_ORIGIN` set to the deployed frontend.
+3. Set the environment variables, with production values: `MOCK_AI=false`, `COOKIE_SECURE=true`, `PROXY_HOPS=2`, a new `JWT_SECRET`, and `ALLOWED_ORIGIN` set to the deployed frontend.
 4. Set a monthly spend limit for the API key in the Anthropic Console.
 
-Host the frontend and API on the **same site** (e.g. `yourdomain.com` and `api.yourdomain.com`). The login cookie uses `SameSite=Lax`, so it isn't sent between different sites.
+The login cookie uses `SameSite=Lax`, so it isn't sent between different sites. Either host the frontend and API on the **same site** (e.g. `yourdomain.com` and `api.yourdomain.com`), or proxy the API through the frontend's host. This deployment uses a Netlify redirect from `/api/*` to the Railway URL (see the frontend's `netlify.toml`), with `PROXY_HOPS=2`.
 
 ## Project layout
 

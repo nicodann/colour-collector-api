@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -27,8 +28,10 @@ type rateLimiter struct {
 }
 
 func newRateLimiter(perMinute, perDay, globalPerDay int) *rateLimiter {
-	if perMinute <= 0 || perDay <= 0 { panic("rate limits must be positive") }
-	
+	if perMinute <= 0 || perDay <= 0 {
+		panic("rate limits must be positive")
+	}
+
 	limiter := &rateLimiter{
 		visitors:  make(map[string]*visitor),
 		perMinute: perMinute,
@@ -89,6 +92,7 @@ func (limiter *rateLimiter) middleware(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func clientIP(r *http.Request) string {
+	log.Printf("XFF=%q RemoteAddr=%q", r.Header.Get("X-Forwarded-For"), r.RemoteAddr)
 	// Only trust this header when you're behind your host's proxy.
 	// Locally, anyone could send a fake one
 	hops, _ := strconv.Atoi(os.Getenv("PROXY_HOPS")) // missing/invalid -> 0
@@ -105,15 +109,4 @@ func clientIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
-	// if os.Getenv("TRUST_PROXY") == "true" {
-	// 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-	// 		parts := strings.Split(xff, ",")
-	// 		return strings.TrimSpace(parts[len(parts)-1])
-	// 	}
-	// }
-	// host, _, err := net.SplitHostPort(r.RemoteAddr)
-	// if err != nil {
-	// 	return r.RemoteAddr
-	// }
-	// return host
 }
