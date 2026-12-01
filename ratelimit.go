@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -90,10 +91,13 @@ func (limiter *rateLimiter) middleware(next http.HandlerFunc) http.HandlerFunc {
 func clientIP(r *http.Request) string {
 	// Only trust this header when you're behind your host's proxy.
 	// Locally, anyone could send a fake one
-	if os.Getenv("TRUST_PROXY") == "true" {
+	hops, _ := strconv.Atoi(os.Getenv("PROXY_HOPS")) // missing/invalid -> 0
+	if hops > 0 {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			parts := strings.Split(xff, ",")
-			return strings.TrimSpace(parts[len(parts)-1])
+			if len(parts) >= hops {
+				return strings.TrimSpace(parts[len(parts)-hops])
+			}
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -101,4 +105,15 @@ func clientIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
+	// if os.Getenv("TRUST_PROXY") == "true" {
+	// 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+	// 		parts := strings.Split(xff, ",")
+	// 		return strings.TrimSpace(parts[len(parts)-1])
+	// 	}
+	// }
+	// host, _, err := net.SplitHostPort(r.RemoteAddr)
+	// if err != nil {
+	// 	return r.RemoteAddr
+	// }
+	// return host
 }
